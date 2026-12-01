@@ -22,7 +22,7 @@
   --accent:#0b6fa4; --accent-ink:#ffffff; --accent-soft:#dcedf7;
   --new:#b45309; --new-bg:#fdf0dc; --quoted:#0b6fa4; --quoted-bg:#dcedf7;
   --won:#15803d; --won-bg:#dcf3e3; --lost:#9f1d2d; --lost-bg:#f9e0e3; --spam:#6b7680; --spam-bg:#eceff1;
-  --owed-bg:#fff7d1;
+  --owed-bg:#fff7d1; --hold:#6d3fc0; --hold-bg:#ece4fb;
   --f-display:"Archivo","Arial Narrow",system-ui,sans-serif;
   --f-body:"Public Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
   --f-mono:"JetBrains Mono",ui-monospace,"SFMono-Regular",Menlo,monospace;
@@ -31,12 +31,12 @@
   --bg:#0e161c; --panel:#152129; --ink:#e3ecf1; --muted:#93a6b3; --line:#26353f; --soft:#1b2a33;
   --accent:#4fb3e8; --accent-ink:#06202e; --accent-soft:#163447;
   --new:#f2a65a; --new-bg:#3a2712; --quoted:#6cc0ee; --quoted-bg:#13324a; --won:#5fd08a; --won-bg:#123522;
-  --lost:#f08391; --lost-bg:#3c1820; --spam:#9aa6af; --spam-bg:#222d34; --owed-bg:#3a3410; color-scheme:dark}}
+  --lost:#f08391; --lost-bg:#3c1820; --spam:#9aa6af; --spam-bg:#222d34; --owed-bg:#3a3410; --hold:#b79cf2; --hold-bg:#2a1f45; color-scheme:dark}}
 :root[data-theme="dark"]{
   --bg:#0e161c; --panel:#152129; --ink:#e3ecf1; --muted:#93a6b3; --line:#26353f; --soft:#1b2a33;
   --accent:#4fb3e8; --accent-ink:#06202e; --accent-soft:#163447;
   --new:#f2a65a; --new-bg:#3a2712; --quoted:#6cc0ee; --quoted-bg:#13324a; --won:#5fd08a; --won-bg:#123522;
-  --lost:#f08391; --lost-bg:#3c1820; --spam:#9aa6af; --spam-bg:#222d34; --owed-bg:#3a3410; color-scheme:dark}
+  --lost:#f08391; --lost-bg:#3c1820; --spam:#9aa6af; --spam-bg:#222d34; --owed-bg:#3a3410; --hold:#b79cf2; --hold-bg:#2a1f45; color-scheme:dark}
 *{box-sizing:border-box}
 html{color-scheme:light}
 body{margin:0}
@@ -153,6 +153,11 @@ select.status[data-s="Won"]{color:var(--won);background:var(--won-bg)}
 select.status[data-s="Lost"]{color:var(--lost);background:var(--lost-bg)}
 select.status[data-s="Spam"]{color:var(--spam);background:var(--spam-bg)}
 select.status[data-s="Contacted"]{color:var(--new);background:var(--new-bg)}
+select.status[data-s="On hold"]{color:var(--hold);background:var(--hold-bg)}
+.hold{margin-top:6px;max-width:340px}
+.hold label{display:block;font:600 11px var(--f-body);text-transform:uppercase;letter-spacing:.05em;color:var(--hold);margin-bottom:3px}
+.hold textarea{width:100%;min-height:52px;font:13px var(--f-body);color:var(--ink);background:var(--hold-bg);border:1px solid var(--hold);border-radius:6px;padding:6px 8px;resize:vertical}
+.hold .hs{font-size:11px;color:var(--muted);margin-left:6px;text-transform:none;letter-spacing:0;font-weight:400}
 select.status[data-s="Deposit paid"],select.status[data-s="Balance paid"]{color:var(--won);background:var(--won-bg)}
 input.money{font-family:var(--f-mono);width:120px;text-align:right;font-variant-numeric:tabular-nums}
 .qlinks{display:flex;flex-direction:column;align-items:flex-end;gap:2px;margin-top:4px}
@@ -284,7 +289,7 @@ input.pay{width:18px;height:18px;accent-color:var(--won);cursor:pointer;margin:2
 
 <script>
 (function(){
-const STATUSES=["New","Contacted","Quoted","Won","Deposit paid","Balance paid","Lost","Spam"];
+const STATUSES=["New","Contacted","Quoted","On hold","Won","Deposit paid","Balance paid","Lost","Spam"];
 const WONSET=["Won","Deposit paid","Balance paid"];const isWon=l=>WONSET.includes(l.status);
 const SOURCES=["Google ad","Website form","Facebook","Phone call","Walk-in","Referral","Repeat customer","Other"];
 const SRC_COL={"Google ad":"#0b6fa4","Website form":"#2aa6a0","Facebook":"#5b6ad0","Phone call":"#c2771c","Walk-in":"#8a5a44","Referral":"#7aa33a","Repeat customer":"#14212b","Other":"#9aa6af"};
@@ -446,7 +451,7 @@ function render(){
       </div></div></td></tr>`;
     return `<tr data-id="${lid}" class="main${owed?" owed":""}${l.status==="Spam"?" spam":""}">
       <td class="date">${esc(l.date)}</td>
-      <td><div class="name">${esc(l.name)}${l.addedAt&&l.addedAt>fresh?'<span class="newbadge">just added</span>':""}</div>${l.need?`<div class="need" title="Click to expand">${esc(l.need)}</div>`:""}${sum}</td>
+      <td><div class="name">${esc(l.name)}${l.addedAt&&l.addedAt>fresh?'<span class="newbadge">just added</span>':""}</div>${l.need?`<div class="need" title="Click to expand">${esc(l.need)}</div>`:""}${sum}${l.status==="On hold"?`<div class="hold"><label for="h-${lid}">On hold – instruction<span class="hs" id="hs-${lid}"></span></label><textarea id="h-${lid}" data-holdnote="1" rows="2" placeholder="Why is it on hold, until when, and who decides? e.g. Client asked to wait until February – Lance to call 3 Feb">${esc(drafts["h-"+l._id]??l.hold_note)}</textarea></div>`:""}</td>
       <td class="contact"><div>${esc(l.phone)}</div><div class="em">${esc(l.email)}</div></td>
       <td>${esc(l.suburb)}</td>
       <td class="tag">${esc(l.kind)}${l.kind&&l.work?" · ":""}${esc(l.work)}</td>
@@ -541,7 +546,7 @@ function safeRender(){
   pending=false;render();
 }
 $("rows").addEventListener("focusout",()=>{setTimeout(()=>{if(pending)safeRender()},0)});
-$("rows").addEventListener("input",e=>{const el=e.target;if(el.dataset.notes||el.dataset.fucomment||el.dataset.newnote||el.dataset.notefor)drafts[el.id]=el.isContentEditable?el.innerHTML:el.value});
+$("rows").addEventListener("input",e=>{const el=e.target;if(el.dataset.notes||el.dataset.fucomment||el.dataset.newnote||el.dataset.notefor||el.dataset.holdnote)drafts[el.id]=el.isContentEditable?el.innerHTML:el.value});
 async function logFollowUp(tr){
   const id=tr.dataset.id, c=$("c-"+id), t=$("t-"+id);
   const ch=clean(c.innerHTML);const {error}=await sb.from("follow_ups").insert({lead_id:id,comment:plainOf(ch),comment_html:ch});
@@ -557,6 +562,7 @@ async function save(id,patch){
 $("rows").addEventListener("change",e=>{
   const el=e.target, tr=el.closest("tr"); if(!tr)return;
   if(el.dataset.futick){if(el.checked)logFollowUp(tr);return}
+  if(el.dataset.holdnote){const id=tr.dataset.id,v=el.value.trim();save(id,{hold_note:v||null}).then(()=>{delete drafts[el.id];const s=$("hs-"+id);if(s){s.textContent="· Saved";setTimeout(()=>{if(s)s.textContent=""},2000)}}).catch(()=>{});return}
   if(el.dataset.notes){const id=tr.dataset.id;save(id,{notes:el.value}).catch(()=>{}).then(()=>{delete drafts[el.id];const s=$("ns-"+id);if(s){s.textContent="Saved";setTimeout(()=>{if(s)s.textContent=""},2000)}});return}
   if(!el.dataset.k)return;
   let v=el.type==="checkbox"?(el.checked?"Yes":""):el.value;
@@ -603,8 +609,8 @@ $("addForm").addEventListener("submit",async e=>{
   if(error){$("addMsg").textContent="Couldn't save. Try again.";$("addMsg").className="msg err"}else{$("addForm").reset();$("addForm").hidden=true;await loadLeads()}
 });
 function csv(){
-  const H=["Date","Name or business","Phone","Email","Suburb","Home or business","Type of work","Source","What they need","Status","Quoted (R)","Invoiced","Deposit paid","Final payment received","Deposit amount (R)","Deposit invoiced","Deposit paid date","Final invoice amount (R)","Final invoiced","Final paid date","Notes","Follow-ups"];
-  const K=["date","name","phone","email","suburb","kind","work","source","need","status","quoted","invoiced","deposit_paid","paid","deposit_amount","deposit_invoiced_date","deposit_paid_date","final_amount","final_invoiced_date","final_paid_date"];
+  const H=["Date","Name or business","Phone","Email","Suburb","Home or business","Type of work","Source","What they need","Status","On hold instruction","Quoted (R)","Invoiced","Deposit paid","Final payment received","Deposit amount (R)","Deposit invoiced","Deposit paid date","Final invoice amount (R)","Final invoiced","Final paid date","Notes","Follow-ups"];
+  const K=["date","name","phone","email","suburb","kind","work","source","need","status","hold_note","quoted","invoiced","deposit_paid","paid","deposit_amount","deposit_invoiced_date","deposit_paid_date","final_amount","final_invoiced_date","final_paid_date"];
   const q=s=>{s=s==null?"":String(s);return /[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s};
   return [H.join(","),...leads.filter(inMonth).map(l=>[...K.map(k=>q(l[k])),q(noteText(l)),q(fuList(l).map(f=>fmt(f.at)+(f.comment?": "+f.comment:"")).join(" | "))].join(","))].join("\n");
 }
@@ -618,7 +624,7 @@ function syncLine(){
 const SUPABASE_URL="https://gjrmxwwujudgxkqkpyby.supabase.co";
 const SUPABASE_KEY="sb_publishable_EyqmNpJcErSFmE2BO9znAA_UFNmOlxX";
 function mapLead(r){
-  const l={_id:r.id,date:r.date,name:r.name,phone:r.phone||"",email:r.email||"",suburb:r.suburb||"",kind:r.kind||"",work:r.work||"",source:r.source||"",need:r.need||"",status:r.status,quoted:r.quoted==null?null:Number(r.quoted),invoiced:r.invoiced||"",deposit_paid:r.deposit_paid||"",paid:r.paid||"",deposit_amount:r.deposit_amount==null?null:Number(r.deposit_amount),deposit_invoiced_date:r.deposit_invoiced_date||"",deposit_paid_date:r.deposit_paid_date||"",final_amount:r.final_amount==null?null:Number(r.final_amount),final_invoiced_date:r.final_invoiced_date||"",final_paid_date:r.final_paid_date||"",notes:r.notes||"",notesHtml:r.notes_html||"",addedAt:r.added_at,followUps:{}};
+  const l={_id:r.id,date:r.date,name:r.name,phone:r.phone||"",email:r.email||"",suburb:r.suburb||"",kind:r.kind||"",work:r.work||"",source:r.source||"",need:r.need||"",status:r.status,quoted:r.quoted==null?null:Number(r.quoted),invoiced:r.invoiced||"",deposit_paid:r.deposit_paid||"",paid:r.paid||"",deposit_amount:r.deposit_amount==null?null:Number(r.deposit_amount),deposit_invoiced_date:r.deposit_invoiced_date||"",deposit_paid_date:r.deposit_paid_date||"",final_amount:r.final_amount==null?null:Number(r.final_amount),final_invoiced_date:r.final_invoiced_date||"",final_paid_date:r.final_paid_date||"",hold_note:r.hold_note||"",notes:r.notes||"",notesHtml:r.notes_html||"",addedAt:r.added_at,followUps:{}};
   return l;
 }
 function attachFollowUps(){
