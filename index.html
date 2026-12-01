@@ -162,6 +162,10 @@ select.status[data-s="On hold"]{color:var(--hold);background:var(--hold-bg)}
 .hold{margin-top:6px;max-width:340px}
 .hold label{display:block;font:600 11px var(--f-body);text-transform:uppercase;letter-spacing:.05em;color:var(--hold);margin-bottom:3px}
 .hold textarea{width:100%;min-height:52px;font:13px var(--f-body);color:var(--ink);background:var(--hold-bg);border:1px solid var(--hold);border-radius:6px;padding:6px 8px;resize:vertical}
+.ref{margin-top:6px;min-width:170px}
+.ref label{display:block;font:600 11px var(--f-body);text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin-bottom:3px}
+.ref textarea{width:100%;min-height:52px;font:13px var(--f-body);color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:6px 8px;resize:vertical}
+.ref .hs{font-size:11px;color:var(--muted);margin-left:6px;text-transform:none;letter-spacing:0;font-weight:400}
 .hold .hs{font-size:11px;color:var(--muted);margin-left:6px;text-transform:none;letter-spacing:0;font-weight:400}
 select.status[data-s="Deposit paid"],select.status[data-s="Balance paid"]{color:var(--won);background:var(--won-bg)}
 input.money{font-family:var(--f-mono);width:120px;text-align:right;font-variant-numeric:tabular-nums}
@@ -248,6 +252,7 @@ input.pay{width:18px;height:18px;accent-color:var(--won);cursor:pointer;margin:2
     <label>Home or business<select id="f-kind"><option value=""></option><option>Business</option><option>Home</option></select></label>
     <label>Type of work<select id="f-work"><option value=""></option><option>Aircon</option><option>Refrigeration</option><option>Not sure yet</option></select></label>
     <label>Source<select id="f-source"></select></label>
+    <label class="full" id="f-refwrap" hidden>Referred by<textarea id="f-ref" rows="2" placeholder="Who referred them, contact number, any details"></textarea></label>
     <label class="full">What they need<textarea id="f-need" rows="2"></textarea></label>
     <div class="row"><span class="msg" id="addMsg"></span><button type="button" id="cancelAdd">Cancel</button><button type="submit" class="primary">Save lead</button></div>
   </form>
@@ -313,6 +318,7 @@ const amt=n=>{const[w,d]=Math.abs(+n||0).toFixed(2).split(".");return (n<0?"-":"
 const rand=n=>"R "+amt(n);
 const today=()=>new Date().toISOString().slice(0,10);
 $("f-source").innerHTML=SOURCES.map(s=>`<option>${s}</option>`).join("");
+$("f-source").addEventListener("change",e=>{$("f-refwrap").hidden=e.target.value!=="Referral"});
 
 function stats(){
   const pool=leads.filter(inMonth);
@@ -426,7 +432,7 @@ function opt(list,v,blank){return (blank?`<option value=""${!v?" selected":""}><
 function render(){
   stats();ads();fillNoteFor();
   const q=query.toLowerCase();
-  const rows=leads.filter(l=>inMonth(l)&&(filter==="All"||l.status===filter)&&(!src||(l.source||"Other")===src)&&(!q||[l.name,l.suburb,l.email,l.need,l.phone,l.source,l.notes,...fuList(l).map(f=>f.comment),...noteList(l).map(n=>(n.text||"")+" "+(n.for||"")),...docsFor(l._id).map(d=>d.number||"")].join(" ").toLowerCase().includes(q)));
+  const rows=leads.filter(l=>inMonth(l)&&(filter==="All"||l.status===filter)&&(!src||(l.source||"Other")===src)&&(!q||[l.name,l.suburb,l.email,l.need,l.phone,l.source,l.referral_note,l.notes,...fuList(l).map(f=>f.comment),...noteList(l).map(n=>(n.text||"")+" "+(n.for||"")),...docsFor(l._id).map(d=>d.number||"")].join(" ").toLowerCase().includes(q)));
   if(!leads.length){$("rows").innerHTML=`<tr><td colspan="11" class="empty">No leads yet. Use “Add a lead”, or wait for the 7:45 morning check of the website form.</td></tr>`;return}
   if(!rows.length){$("rows").innerHTML=`<tr><td colspan="11" class="empty">No leads match this filter.</td></tr>`;return}
   const fresh=new Date(Date.now()-1*864e5).toISOString();
@@ -462,7 +468,7 @@ function render(){
       <td class="contact"><div>${esc(l.phone)}</div><div class="em">${esc(l.email)}</div></td>
       <td>${esc(l.suburb)}</td>
       <td class="tag">${esc(l.kind)}${l.kind&&l.work?" · ":""}${esc(l.work)}</td>
-      <td class="tag">${esc(l.source)}</td>
+      <td class="tag">${esc(l.source)}${l.source==="Referral"?`<div class="ref"><label for="r-${lid}">Referred by<span class="hs" id="rs-${lid}"></span></label><textarea id="r-${lid}" data-refnote="1" rows="2" placeholder="Who referred them, contact number, any details e.g. Johan Smit (082 123 4567), neighbour – we did his aircon in Oct">${esc(drafts["r-"+l._id]??l.referral_note)}</textarea></div>`:""}</td>
       <td><select class="cell status" data-k="status" data-s="${esc(l.status)}" aria-label="Status">${opt(STATUSES,l.status)}</select></td>
       <td style="text-align:right"><input class="cell money" data-k="quoted" inputmode="decimal" value="${l.quoted!=null&&l.quoted!==""?esc(amt(l.quoted)):""}" aria-label="Quoted amount in rand">${qlinks}</td>
       <td><select class="cell" data-k="invoiced" aria-label="Invoiced">${opt(["Yes","No"],l.invoiced,true)}</select></td>
@@ -553,7 +559,7 @@ function safeRender(){
   pending=false;render();
 }
 $("rows").addEventListener("focusout",()=>{setTimeout(()=>{if(pending)safeRender()},0)});
-$("rows").addEventListener("input",e=>{const el=e.target;if(el.dataset.notes||el.dataset.fucomment||el.dataset.newnote||el.dataset.notefor||el.dataset.holdnote)drafts[el.id]=el.isContentEditable?el.innerHTML:el.value});
+$("rows").addEventListener("input",e=>{const el=e.target;if(el.dataset.notes||el.dataset.fucomment||el.dataset.newnote||el.dataset.notefor||el.dataset.holdnote||el.dataset.refnote)drafts[el.id]=el.isContentEditable?el.innerHTML:el.value});
 async function logFollowUp(tr){
   const id=tr.dataset.id, c=$("c-"+id), t=$("t-"+id);
   const ch=clean(c.innerHTML);const {error}=await sb.from("follow_ups").insert({lead_id:id,comment:plainOf(ch),comment_html:ch});
@@ -569,6 +575,7 @@ async function save(id,patch){
 $("rows").addEventListener("change",e=>{
   const el=e.target, tr=el.closest("tr"); if(!tr)return;
   if(el.dataset.futick){if(el.checked)logFollowUp(tr);return}
+  if(el.dataset.refnote){const id=tr.dataset.id,v=el.value.trim();save(id,{referral_note:v||null}).then(()=>{delete drafts[el.id];const s=$("rs-"+id);if(s){s.textContent="· Saved";setTimeout(()=>{if(s)s.textContent=""},2000)}}).catch(()=>{});return}
   if(el.dataset.holdnote){const id=tr.dataset.id,v=el.value.trim();save(id,{hold_note:v||null}).then(()=>{delete drafts[el.id];const s=$("hs-"+id);if(s){s.textContent="· Saved";setTimeout(()=>{if(s)s.textContent=""},2000)}}).catch(()=>{});return}
   if(el.dataset.notes){const id=tr.dataset.id;save(id,{notes:el.value}).catch(()=>{}).then(()=>{delete drafts[el.id];const s=$("ns-"+id);if(s){s.textContent="Saved";setTimeout(()=>{if(s)s.textContent=""},2000)}});return}
   if(!el.dataset.k)return;
@@ -607,18 +614,18 @@ function fillMonths(){
   $("month").innerHTML='<option value="">All months</option>'+ms.map(m=>`<option value="${m}"${m===month?" selected":""}>${monthName(m)} (${leads.filter(l=>(l.date||"").startsWith(m)).length})</option>`).join("");
 }
 $("q").addEventListener("input",e=>{query=e.target.value;render()});
-$("addBtn").addEventListener("click",()=>{$("addForm").hidden=false;$("f-date").value=today();$("f-source").value="Phone call";$("f-name").focus()});
+$("addBtn").addEventListener("click",()=>{$("addForm").hidden=false;$("f-date").value=today();$("f-source").value="Phone call";$("f-refwrap").hidden=true;$("f-name").focus()});
 $("cancelAdd").addEventListener("click",()=>{$("addForm").hidden=true});
 $("addForm").addEventListener("submit",async e=>{
   e.preventDefault();
   const v=id=>$(id).value.trim();
-  const doc={date:v("f-date"),name:v("f-name"),phone:v("f-phone"),email:v("f-email").toLowerCase(),suburb:v("f-suburb"),kind:v("f-kind")||null,work:v("f-work"),source:v("f-source"),need:v("f-need"),status:"New",added_by:myId||"manual"};
+  const doc={date:v("f-date"),name:v("f-name"),phone:v("f-phone"),email:v("f-email").toLowerCase(),suburb:v("f-suburb"),kind:v("f-kind")||null,work:v("f-work"),source:v("f-source"),referral_note:v("f-source")==="Referral"&&v("f-ref")?v("f-ref"):null,need:v("f-need"),status:"New",added_by:myId||"manual"};
   const {error}=await sb.from("leads").insert(doc);
   if(error){$("addMsg").textContent="Couldn't save. Try again.";$("addMsg").className="msg err"}else{$("addForm").reset();$("addForm").hidden=true;await loadLeads()}
 });
 function csv(){
-  const H=["Date","Name or business","Phone","Email","Suburb","Home or business","Type of work","Source","What they need","Status","On hold instruction","Quoted (R)","Invoiced","Deposit paid","Final payment received","Deposit amount (R)","Deposit invoiced","Deposit paid date","Final invoice amount (R)","Final invoiced","Final paid date","Notes","Follow-ups"];
-  const K=["date","name","phone","email","suburb","kind","work","source","need","status","hold_note","quoted","invoiced","deposit_paid","paid","deposit_amount","deposit_invoiced_date","deposit_paid_date","final_amount","final_invoiced_date","final_paid_date"];
+  const H=["Date","Name or business","Phone","Email","Suburb","Home or business","Type of work","Source","Referred by","What they need","Status","On hold instruction","Quoted (R)","Invoiced","Deposit paid","Final payment received","Deposit amount (R)","Deposit invoiced","Deposit paid date","Final invoice amount (R)","Final invoiced","Final paid date","Notes","Follow-ups"];
+  const K=["date","name","phone","email","suburb","kind","work","source","referral_note","need","status","hold_note","quoted","invoiced","deposit_paid","paid","deposit_amount","deposit_invoiced_date","deposit_paid_date","final_amount","final_invoiced_date","final_paid_date"];
   const q=s=>{s=s==null?"":String(s);return /[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s};
   return [H.join(","),...leads.filter(inMonth).map(l=>[...K.map(k=>q(l[k])),q(noteText(l)),q(fuList(l).map(f=>fmt(f.at)+(f.comment?": "+f.comment:"")).join(" | "))].join(","))].join("\n");
 }
@@ -632,7 +639,7 @@ function syncLine(){
 const SUPABASE_URL="https://gjrmxwwujudgxkqkpyby.supabase.co";
 const SUPABASE_KEY="sb_publishable_EyqmNpJcErSFmE2BO9znAA_UFNmOlxX";
 function mapLead(r){
-  const l={_id:r.id,date:r.date,name:r.name,phone:r.phone||"",email:r.email||"",suburb:r.suburb||"",kind:r.kind||"",work:r.work||"",source:r.source||"",need:r.need||"",status:r.status,quoted:r.quoted==null?null:Number(r.quoted),invoiced:r.invoiced||"",deposit_paid:r.deposit_paid||"",paid:r.paid||"",deposit_amount:r.deposit_amount==null?null:Number(r.deposit_amount),deposit_invoiced_date:r.deposit_invoiced_date||"",deposit_paid_date:r.deposit_paid_date||"",final_amount:r.final_amount==null?null:Number(r.final_amount),final_invoiced_date:r.final_invoiced_date||"",final_paid_date:r.final_paid_date||"",hold_note:r.hold_note||"",notes:r.notes||"",notesHtml:r.notes_html||"",addedAt:r.added_at,followUps:{}};
+  const l={_id:r.id,date:r.date,name:r.name,phone:r.phone||"",email:r.email||"",suburb:r.suburb||"",kind:r.kind||"",work:r.work||"",source:r.source||"",need:r.need||"",status:r.status,quoted:r.quoted==null?null:Number(r.quoted),invoiced:r.invoiced||"",deposit_paid:r.deposit_paid||"",paid:r.paid||"",deposit_amount:r.deposit_amount==null?null:Number(r.deposit_amount),deposit_invoiced_date:r.deposit_invoiced_date||"",deposit_paid_date:r.deposit_paid_date||"",final_amount:r.final_amount==null?null:Number(r.final_amount),final_invoiced_date:r.final_invoiced_date||"",final_paid_date:r.final_paid_date||"",hold_note:r.hold_note||"",referral_note:r.referral_note||"",notes:r.notes||"",notesHtml:r.notes_html||"",addedAt:r.added_at,followUps:{}};
   return l;
 }
 function attachFollowUps(){
