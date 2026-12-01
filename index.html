@@ -91,7 +91,12 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .sources{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:var(--muted);align-items:center}
 .sources .bar{display:flex;height:8px;border-radius:4px;overflow:hidden;flex:1 1 220px;min-width:160px;background:var(--soft)}
 .sources .bar i{display:block;height:100%}
-.sources .key{display:inline-flex;gap:6px;align-items:center}
+.sources .key{display:inline-flex;gap:6px;align-items:center;font:inherit;color:inherit;background:none;border:1px solid transparent;border-radius:999px;padding:3px 8px;cursor:pointer}
+.sources .key:hover{border-color:var(--line)}
+.sources .key[aria-pressed="true"]{border-color:var(--ink);color:var(--ink);font-weight:600}
+.sources .bar i{cursor:pointer}
+.sources .bar.on i{opacity:.3}.sources .bar.on i.sel{opacity:1}
+.sources .clr{font:600 12px var(--f-body);color:var(--accent);background:none;border:0;cursor:pointer;text-decoration:underline;padding:3px 4px}
 .sources .sw{width:10px;height:10px;border-radius:2px;display:inline-block}
 .tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .chip{font:600 12px var(--f-body);border-radius:999px;padding:5px 12px;border:1px solid var(--line);background:var(--panel);color:var(--muted)}
@@ -299,7 +304,7 @@ const docsFor=id=>quoteRows.filter(d=>d.lead_id===id);
 const docLabel=d=>(d.type==="invoice"?"Invoice ":"Quote ")+(d.number||"(no number)");
 const docState=d=>d.type==="invoice"?(d.paid?"Paid":"Not paid"):(d.status==="completed"?"Completed":d.status==="draft"?"Draft":(d.status||""));
 const docLink=(d,txt)=>`<a href="${QB}?open=${encodeURIComponent(d.id)}" target="_blank" rel="noopener" title="Open ${esc(docLabel(d))} in the Quote Builder">${txt}</a>`;
-let budget={monthlyCap:15000,daily:{"Commercial & Industrial":457,"Residential Aircon":43}}, spend={}, leads=[], meta=null, filter="All", query="", month="", db=null;
+let budget={monthlyCap:15000,daily:{"Commercial & Industrial":457,"Residential Aircon":43}}, spend={}, leads=[], meta=null, filter="All", src="", query="", month="", db=null;
 const inMonth=l=>!month||(l.date||"").slice(0,7)===month;
 const monthName=m=>new Date(m+"-01T12:00:00").toLocaleDateString("en-ZA",{month:"long",year:"numeric"});
 const $=id=>document.getElementById(id);
@@ -330,8 +335,10 @@ function stats(){
   $("strip").innerHTML=items.map(([k,v,n,a,p])=>`<div class="stat${a&&v>0?" alert":""}${p?" pay":""}"><div class="k">${k}</div><div class="v">${v}</div><div class="n">${n}</div></div>`).join("");
   const by={};live.forEach(l=>{const s=l.source||"Other";by[s]=(by[s]||0)+1});
   const total=live.length||1, order=SOURCES.filter(s=>by[s]);
-  $("sources").innerHTML=`<div class="bar" role="img" aria-label="Leads by source">${order.map(s=>`<i style="width:${by[s]/total*100}%;background:${SRC_COL[s]}"></i>`).join("")}</div>`+
-    order.map(s=>`<span class="key"><span class="sw" style="background:${SRC_COL[s]}"></span>${s} ${by[s]}</span>`).join("");
+  if(src&&!by[src])order.push(src);
+  $("sources").innerHTML=`<div class="bar${src?" on":""}" aria-label="Leads by source">${order.map(s=>`<i data-src="${s}" class="${s===src?"sel":""}" title="${s}: ${by[s]||0} – click to show only these" style="width:${(by[s]||0)/total*100}%;background:${SRC_COL[s]}"></i>`).join("")}</div>`+
+    order.map(s=>`<button type="button" class="key" data-src="${s}" aria-pressed="${s===src}" title="Show only ${s} leads"><span class="sw" style="background:${SRC_COL[s]}"></span>${s} ${by[s]||0}</button>`).join("")+
+    (src?`<button type="button" class="clr" data-src="">Show all sources</button>`:"");
   const counts={All:pool.length};STATUSES.forEach(s=>counts[s]=pool.filter(l=>l.status===s).length);
   $("chips").innerHTML=["All",...STATUSES].map(s=>`<button type="button" class="chip" data-f="${s}" aria-pressed="${filter===s}">${s}<span class="c">${counts[s]}</span></button>`).join("");
 }
@@ -419,7 +426,7 @@ function opt(list,v,blank){return (blank?`<option value=""${!v?" selected":""}><
 function render(){
   stats();ads();fillNoteFor();
   const q=query.toLowerCase();
-  const rows=leads.filter(l=>inMonth(l)&&(filter==="All"||l.status===filter)&&(!q||[l.name,l.suburb,l.email,l.need,l.phone,l.source,l.notes,...fuList(l).map(f=>f.comment),...noteList(l).map(n=>(n.text||"")+" "+(n.for||"")),...docsFor(l._id).map(d=>d.number||"")].join(" ").toLowerCase().includes(q)));
+  const rows=leads.filter(l=>inMonth(l)&&(filter==="All"||l.status===filter)&&(!src||(l.source||"Other")===src)&&(!q||[l.name,l.suburb,l.email,l.need,l.phone,l.source,l.notes,...fuList(l).map(f=>f.comment),...noteList(l).map(n=>(n.text||"")+" "+(n.for||"")),...docsFor(l._id).map(d=>d.number||"")].join(" ").toLowerCase().includes(q)));
   if(!leads.length){$("rows").innerHTML=`<tr><td colspan="11" class="empty">No leads yet. Use “Add a lead”, or wait for the 7:45 morning check of the website form.</td></tr>`;return}
   if(!rows.length){$("rows").innerHTML=`<tr><td colspan="11" class="empty">No leads match this filter.</td></tr>`;return}
   const fresh=new Date(Date.now()-1*864e5).toISOString();
@@ -592,6 +599,7 @@ $("rows").addEventListener("click",e=>{
   if(x){if(!x.classList.contains("arm")){x.classList.add("arm");x.textContent="Confirm remove";setTimeout(()=>{x.classList.remove("arm");x.textContent="Remove"},4000);return}
     sb.from("follow_ups").delete().eq("id",x.dataset.fux).then(({error})=>{if(error)$("sync").textContent="Couldn't remove that follow-up.";else loadFollowUps()})}
 });
+$("sources").addEventListener("click",e=>{const b=e.target.closest("[data-src]");if(b){const v=b.dataset.src;src=(v&&v!==src)?v:"";render()}});
 $("chips").addEventListener("click",e=>{const b=e.target.closest("[data-f]");if(b){filter=b.dataset.f;render()}});
 $("month").addEventListener("change",e=>{month=e.target.value;$("csvBtn").textContent=month?"Download "+monthName(month)+" CSV":"Download CSV";render()});
 function fillMonths(){
