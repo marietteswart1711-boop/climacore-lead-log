@@ -63,6 +63,11 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .stat .v{font:700 24px/1.2 var(--f-display);font-stretch:90%;font-variant-numeric:tabular-nums;margin-top:2px}
 .stat .n{font-size:12px;color:var(--muted)}
 .stat.alert .v{color:var(--new)}
+.rep{display:grid;gap:8px;margin-top:4px}
+.rep-h{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font:700 13px var(--f-body);color:var(--ink)}
+.rep-h .sw{width:10px;height:10px;border-radius:2px;display:inline-block}
+.rep-n{font-weight:400;color:var(--muted);font-size:12px}
+.rep-h .clr{font:600 12px var(--f-body);color:var(--accent);background:none;border:0;cursor:pointer;text-decoration:underline;padding:3px 4px;margin-left:auto}
 .ads{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:14px;display:grid;gap:12px}
 .ads-head{display:flex;flex-wrap:wrap;gap:4px 12px;justify-content:space-between;align-items:baseline}
 .ads .k{font:600 11px var(--f-body);text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
@@ -278,6 +283,7 @@ input.pay{width:18px;height:18px;accent-color:var(--won);cursor:pointer;margin:2
     </details>
   </section>
   <section class="strip" id="strip" aria-label="Summary"></section>
+  <section class="rep" id="rep" aria-label="Repeat clients" hidden><div class="rep-h"><span class="sw" style="background:#14212b"></span>Repeat clients <span class="rep-n">sales kept separate from new enquiries above</span><button type="button" class="clr" data-src="Repeat clients" id="repShow">Show repeat clients</button></div><div class="strip" id="repStrip"></div></section>
   <section class="ads" id="ads" aria-label="Google Ads spend"><div class="ads-head"><span class="k">Google Ads · ClimaCore campaigns</span><span class="n" id="adsNote">Spend loads with the morning update.</span></div><div class="ads-grid" id="adsGrid"></div></section>
   <div class="sources" id="sources"></div>
 
@@ -301,8 +307,8 @@ input.pay{width:18px;height:18px;accent-color:var(--won);cursor:pointer;margin:2
 (function(){
 const STATUSES=["New","Contacted","Quoted","On hold","Won","Deposit paid","Balance paid","Lost","Spam"];
 const WONSET=["Won","Deposit paid","Balance paid"];const isWon=l=>WONSET.includes(l.status);
-const SOURCES=["Google ad","Website form","Facebook","Phone call","Walk-in","Referral","Repeat customer","Other"];
-const SRC_COL={"Google ad":"#0b6fa4","Website form":"#2aa6a0","Facebook":"#5b6ad0","Phone call":"#c2771c","Walk-in":"#8a5a44","Referral":"#7aa33a","Repeat customer":"#14212b","Other":"#9aa6af"};
+const SOURCES=["Google ad","Website form","Facebook","Phone call","Walk-in","Referral","Repeat clients","Other"];
+const SRC_COL={"Google ad":"#0b6fa4","Website form":"#2aa6a0","Facebook":"#5b6ad0","Phone call":"#c2771c","Walk-in":"#8a5a44","Referral":"#7aa33a","Repeat clients":"#14212b","Other":"#9aa6af"};
 let user=null, myId=null, sb=null, teamNames={}, fuRows=[], leadRows=[], noteRows=[], quoteRows=[];
 const QB="quotes.html";
 const docsFor=id=>quoteRows.filter(d=>d.lead_id===id);
@@ -322,7 +328,9 @@ $("f-source").addEventListener("change",e=>{$("f-refwrap").hidden=e.target.value
 
 function stats(){
   const pool=leads.filter(inMonth);
-  const live=pool.filter(l=>l.status!=="Spam");
+  const all=pool.filter(l=>l.status!=="Spam");
+  const live=all.filter(l=>!isRepeat(l)), reps=all.filter(isRepeat);
+  repStrip(reps);
   const c=s=>live.filter(l=>l.status===s).length;
   const won=live.filter(isWon).length,lost=c("Lost");
   const wk=new Date(Date.now()-6*864e5).toISOString().slice(0,10);
@@ -339,8 +347,8 @@ function stats(){
     ...payTiles(live),
   ];
   $("strip").innerHTML=items.map(([k,v,n,a,p])=>`<div class="stat${a&&v>0?" alert":""}${p?" pay":""}"><div class="k">${k}</div><div class="v">${v}</div><div class="n">${n}</div></div>`).join("");
-  const by={};live.forEach(l=>{const s=l.source||"Other";by[s]=(by[s]||0)+1});
-  const total=live.length||1, order=SOURCES.filter(s=>by[s]);
+  const by={};all.forEach(l=>{const s=l.source||"Other";by[s]=(by[s]||0)+1});
+  const total=all.length||1, order=SOURCES.filter(s=>by[s]);
   if(src&&!by[src])order.push(src);
   $("sources").innerHTML=`<div class="bar${src?" on":""}" aria-label="Leads by source">${order.map(s=>`<i data-src="${s}" class="${s===src?"sel":""}" title="${s}: ${by[s]||0} – click to show only these" style="width:${(by[s]||0)/total*100}%;background:${SRC_COL[s]}"></i>`).join("")}</div>`+
     order.map(s=>`<button type="button" class="key" data-src="${s}" aria-pressed="${s===src}" title="Show only ${s} leads"><span class="sw" style="background:${SRC_COL[s]}"></span>${s} ${by[s]||0}</button>`).join("")+
@@ -422,6 +430,17 @@ function hasPay(l,keys){return keys.some(k=>l[k]!=null&&l[k]!==""&&l[k]!=="No")}
 function payRow(l,lid){
   if(!isWon(l))return "";
   return `<tr class="payrow" data-id="${lid}"><td colspan="11"><div class="pays">${payGroup(l,"Deposit",PAYK.dep)}${payGroup(l,"Final invoice",PAYK.fin)}</div></td></tr>`;
+}
+const isRepeat=l=>l.source==="Repeat clients";
+function repStrip(reps){
+  $("rep").hidden=!reps.length; if(!reps.length)return;
+  $("repShow").textContent=src==="Repeat clients"?"Show all sources":"Show repeat clients";
+  const sum=(k,c)=>reps.reduce((a,l)=>a+((!c||l[c]==="Yes")?payPos(l[k]):0),0);
+  const inv=sum("deposit_amount")+sum("final_amount"), paid=sum("deposit_amount","deposit_paid")+sum("final_amount","paid");
+  const won=reps.filter(isWon), open=reps.filter(l=>!isWon(l)&&l.status!=="Lost");
+  const wonVal=won.reduce((a,l)=>a+(+l.quoted||0),0);
+  const items=[["Clients",reps.length,month?"in "+monthName(month):"on the log"],["Jobs won",won.length,open.length+" still open"],["Sales value",rand(wonVal),"won jobs"],["Invoiced",rand(inv),"deposits + finals"],["Paid",rand(paid),"received"],["Owed",rand(inv-paid),"invoiced, not yet paid",inv-paid>0]];
+  $("repStrip").innerHTML=items.map(([k,v,n,a])=>`<div class="stat${a?" alert":""}"><div class="k">${k}</div><div class="v">${v}</div><div class="n">${n}</div></div>`).join("");
 }
 function payTiles(live){
   const sum=(k,c)=>live.reduce((a,l)=>a+((!c||l[c]==="Yes")?payPos(l[k]):0),0);
@@ -606,6 +625,7 @@ $("rows").addEventListener("click",e=>{
   if(x){if(!x.classList.contains("arm")){x.classList.add("arm");x.textContent="Confirm remove";setTimeout(()=>{x.classList.remove("arm");x.textContent="Remove"},4000);return}
     sb.from("follow_ups").delete().eq("id",x.dataset.fux).then(({error})=>{if(error)$("sync").textContent="Couldn't remove that follow-up.";else loadFollowUps()})}
 });
+$("repShow").addEventListener("click",()=>{src=src==="Repeat clients"?"":"Repeat clients";render()});
 $("sources").addEventListener("click",e=>{const b=e.target.closest("[data-src]");if(b){const v=b.dataset.src;src=(v&&v!==src)?v:"";render()}});
 $("chips").addEventListener("click",e=>{const b=e.target.closest("[data-f]");if(b){filter=b.dataset.f;render()}});
 $("month").addEventListener("change",e=>{month=e.target.value;$("csvBtn").textContent=month?"Download "+monthName(month)+" CSV":"Download CSV";render()});
