@@ -63,6 +63,9 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .stat .v{font:700 24px/1.2 var(--f-display);font-stretch:90%;font-variant-numeric:tabular-nums;margin-top:2px}
 .stat .n{font-size:12px;color:var(--muted)}
 .stat.alert .v{color:var(--new)}
+.delcol{width:1%;white-space:nowrap}
+.delbtn{font:600 12px var(--f-body);padding:4px 10px;border:1px solid var(--line);background:var(--panel);color:var(--new);border-radius:6px;cursor:pointer}
+.delbtn:hover{border-color:var(--new)}
 .rep{display:grid;gap:8px;margin-top:4px}
 #repStrip .stat{background:var(--soft)}
 .rep-h{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font:700 13px var(--f-body);color:var(--ink)}
@@ -296,8 +299,8 @@ input.pay{width:18px;height:18px;accent-color:var(--won);cursor:pointer;margin:2
 
   <div class="tablebox">
     <table>
-      <thead><tr><th>Date</th><th>Name / what they need</th><th>Contact</th><th>Suburb</th><th>Job</th><th>Source</th><th>Status</th><th style="text-align:right">Quoted (R)</th><th>Invoiced</th><th>Deposit paid</th><th>Final payment</th></tr></thead>
-      <tbody id="rows"><tr><td colspan="11" class="empty">Leads appear here once the log loads. New website enquiries are added every morning at 7:45.</td></tr></tbody>
+      <thead><tr><th>Date</th><th>Name / what they need</th><th>Contact</th><th>Suburb</th><th>Job</th><th>Source</th><th>Status</th><th style="text-align:right">Quoted (R)</th><th>Invoiced</th><th>Deposit paid</th><th>Final payment</th><th class="delcol" aria-label="Delete"></th></tr></thead>
+      <tbody id="rows"><tr><td colspan="12" class="empty">Leads appear here once the log loads. New website enquiries are added every morning at 7:45.</td></tr></tbody>
     </table>
     <datalist id="noteFor"></datalist>
   </div>
@@ -430,8 +433,9 @@ function payGroup(l,label,[a,i,p,d]){
 function hasPay(l,keys){return keys.some(k=>l[k]!=null&&l[k]!==""&&l[k]!=="No")}
 function payRow(l,lid){
   if(!isWon(l))return "";
-  return `<tr class="payrow" data-id="${lid}"><td colspan="11"><div class="pays">${payGroup(l,"Deposit",PAYK.dep)}${payGroup(l,"Final invoice",PAYK.fin)}</div></td></tr>`;
+  return `<tr class="payrow" data-id="${lid}"><td colspan="12"><div class="pays">${payGroup(l,"Deposit",PAYK.dep)}${payGroup(l,"Final invoice",PAYK.fin)}</div></td></tr>`;
 }
+const ADMIN="mariette@leakfind.co.za";const isAdmin=()=>myId===ADMIN;
 const isRepeat=l=>l.source==="Repeat clients";
 function repStrip(reps){
   $("rep").hidden=!reps.length; if(!reps.length)return;
@@ -453,8 +457,8 @@ function render(){
   stats();ads();fillNoteFor();
   const q=query.toLowerCase();
   const rows=leads.filter(l=>inMonth(l)&&(filter==="All"||l.status===filter)&&(!src||(l.source||"Other")===src)&&(!q||[l.name,l.suburb,l.email,l.need,l.phone,l.source,l.referral_note,l.notes,...fuList(l).map(f=>f.comment),...noteList(l).map(n=>(n.text||"")+" "+(n.for||"")),...docsFor(l._id).map(d=>d.number||"")].join(" ").toLowerCase().includes(q)));
-  if(!leads.length){$("rows").innerHTML=`<tr><td colspan="11" class="empty">No leads yet. Use “Add a lead”, or wait for the 7:45 morning check of the website form.</td></tr>`;return}
-  if(!rows.length){$("rows").innerHTML=`<tr><td colspan="11" class="empty">No leads match this filter.</td></tr>`;return}
+  if(!leads.length){$("rows").innerHTML=`<tr><td colspan="12" class="empty">No leads yet. Use “Add a lead”, or wait for the 7:45 morning check of the website form.</td></tr>`;return}
+  if(!rows.length){$("rows").innerHTML=`<tr><td colspan="12" class="empty">No leads match this filter.</td></tr>`;return}
   const fresh=new Date(Date.now()-1*864e5).toISOString();
   const uids=new Set();
   $("rows").innerHTML=rows.map(l=>{
@@ -469,7 +473,7 @@ function render(){
     const qsec=`<div class="qdocs"><div class="lab"><span>Quotes &amp; invoices</span><span>${qd.length?qd.length+" in the Quote Builder":""}</span></div>
       ${qd.length?`<ul>${qd.map(d=>`<li>${docLink(d,esc(docLabel(d))+" ↗")}<span class="qst">${esc(d.doc_date||"")}</span><span class="qst">${esc(docState(d))}</span><span class="qtot">R ${amt(d.total)}</span></li>`).join("")}</ul>`:`<div class="none">No quotes in the Quote Builder for this lead yet.</div>`}
       <a class="qnew" href="${QB}?lead=${encodeURIComponent(l._id)}" target="_blank" rel="noopener">+ New quote for this lead ↗</a></div>`;
-    const det=`<tr class="detail${owed?" owed":""}${l.status==="Spam"?" spam":""}" data-id="${lid}"><td colspan="11"><div class="det">
+    const det=`<tr class="detail${owed?" owed":""}${l.status==="Spam"?" spam":""}" data-id="${lid}"><td colspan="12"><div class="det">
       ${qsec}
       ${rtBar(lid)}
       <div><div class="lab"><span id="nl-${lid}">Notes</span><span>${nts.length?nts.length+" note"+(nts.length===1?"":"s"):""}</span></div>
@@ -494,6 +498,7 @@ function render(){
       <td><select class="cell" data-k="invoiced" aria-label="Invoiced">${opt(["Yes","No"],l.invoiced,true)}</select></td>
       <td class="tick"><input type="checkbox" class="pay" data-k="deposit_paid" aria-label="Deposit paid" title="Deposit paid"${l.deposit_paid==="Yes"?" checked":""}></td>
       <td class="tick"><input type="checkbox" class="pay" data-k="paid" aria-label="Final payment received" title="Final payment received"${l.paid==="Yes"?" checked":""}></td>
+      <td class="delcol">${isAdmin()?`<button type="button" class="delbtn" data-del="1" title="Delete this lead" aria-label="Delete lead ${esc(l.name)}">Delete</button>`:""}</td>
     </tr>${payRow(l,lid)}${det}`}).join("");
   document.querySelectorAll("[data-uid]").forEach(el=>{const e=(el.dataset.uid||"").toLowerCase();el.textContent=teamNames[e]||e.split("@")[0]||"Someone"});
 }
@@ -552,6 +557,16 @@ function rtBar(lid){
 let rtLast=null;
 document.addEventListener("focusin",e=>{if(e.target.classList&&e.target.classList.contains("rt"))rtLast=e.target});
 $("rows").addEventListener("mousedown",e=>{if(e.target.closest(".rt-bar button"))e.preventDefault()});
+$("rows").addEventListener("click",async e=>{
+  const b=e.target.closest("[data-del]"); if(!b)return;
+  e.stopPropagation(); if(!isAdmin())return;
+  const tr=b.closest("tr[data-id]"), id=tr.dataset.id, l=leads.find(x=>x._id===id);
+  if(!confirm("Delete lead "+id+(l?" – "+l.name:"")+"?\n\nIts notes and follow-ups are deleted too. This can't be undone."))return;
+  b.disabled=true;b.textContent="Deleting…";
+  const {error}=await sb.from("leads").delete().eq("id",id);
+  if(error){b.disabled=false;b.textContent="Delete";alert("Couldn't delete: "+error.message);return}
+  leads=leads.filter(x=>x._id!==id);fillMonths();safeRender();
+},true);
 $("rows").addEventListener("click",e=>{
   const b=e.target.closest(".rt-bar button[data-rt]"); if(!b)return;
   const tr=b.closest("tr"); let ed=rtLast&&tr.contains(rtLast)?rtLast:(tr.querySelector("[data-newnote]")||tr.querySelector("[data-notes]"));
