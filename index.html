@@ -624,12 +624,17 @@ $("rows").addEventListener("change",e=>{
   if(el.dataset.k==="status"){if(v==="Deposit paid"&&cur.deposit_paid!=="Yes"){patch.deposit_paid="Yes";if(!cur.deposit_paid_date)patch.deposit_paid_date=today()}if(v==="Balance paid"&&cur.paid!=="Yes"){patch.paid="Yes";if(!cur.final_paid_date)patch.final_paid_date=today()}}
   save(tr.dataset.id,patch).then(()=>safeRender()).catch(()=>{});
 });
+let noteBusy=false;
 async function addNote(tr){
   const id=tr.dataset.id,c=$("nn-"+id),f=$("nf-"+id);
   const html=clean(c.innerHTML),text=plainOf(html);if(!text){c.focus();return}
+  if(noteBusy)return; noteBusy=true;
   const {error}=await sb.from("lead_notes").insert({lead_id:id,for_name:(f.value||"").trim()||null,body:text,body_html:html});
+  noteBusy=false;
   if(error){$("sync").textContent="Couldn't save the note. Try again.";return}
-  c.innerHTML="";f.value="";delete drafts["nn-"+id];delete drafts["nf-"+id];await loadNotes();
+  c.innerHTML="";f.value="";delete drafts["nn-"+id];delete drafts["nf-"+id];
+  if(document.activeElement&&$("rows").contains(document.activeElement))document.activeElement.blur();
+  await loadNotes();
 }
 $("rows").addEventListener("click",e=>{
   const n=e.target.closest(".need");if(n)n.classList.toggle("open");
