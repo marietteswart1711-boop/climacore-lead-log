@@ -63,6 +63,9 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .stat .v{font:700 24px/1.2 var(--f-display);font-stretch:90%;font-variant-numeric:tabular-nums;margin-top:2px}
 .stat .n{font-size:12px;color:var(--muted)}
 .stat.alert .v{color:var(--new)}
+.slabtn{text-decoration:none;display:inline-block;border-color:var(--hold);color:var(--hold)}
+.slabtn:hover{background:var(--hold-bg)}
+.slabadge{font:700 10px var(--f-body);letter-spacing:.06em;margin-left:6px;padding:2px 7px;border-radius:999px;background:var(--hold-bg);color:var(--hold);text-decoration:none;vertical-align:middle}
 .delcol{width:1%;white-space:nowrap}
 .delbtn{font:600 12px var(--f-body);padding:4px 10px;border:1px solid var(--line);background:var(--panel);color:var(--new);border-radius:6px;cursor:pointer}
 .delbtn:hover{border-color:var(--new)}
@@ -247,6 +250,7 @@ input.pay{width:18px;height:18px;accent-color:var(--won);cursor:pointer;margin:2
       <form id="pwForm" class="who-bar" hidden><input type="password" id="newPw" minlength="8" placeholder="New password (8+ characters)" aria-label="New password" autocomplete="new-password" style="font:13px var(--f-body);padding:5px 8px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink)"><button type="submit" class="linkbtn">Save</button><span id="pwMsg"></span></form>
     </div>
     <div class="actions">
+      <a class="btn slabtn" href="sla.html" target="_blank" rel="noopener">SLA clients ↗</a>
       <button type="button" class="primary" id="addBtn">Add a lead</button>
       <button type="button" id="csvBtn" hidden>Download CSV</button>
     </div>
@@ -313,6 +317,7 @@ const STATUSES=["New","Contacted","Quoted","On hold","Won","Deposit paid","Balan
 const WONSET=["Won","Deposit paid","Balance paid"];const isWon=l=>WONSET.includes(l.status);
 const SOURCES=["Google ad","Website form","Facebook","Phone call","Walk-in","Referral","Repeat clients","Other"];
 const SRC_COL={"Google ad":"#0b6fa4","Website form":"#2aa6a0","Facebook":"#5b6ad0","Phone call":"#c2771c","Walk-in":"#8a5a44","Referral":"#7aa33a","Repeat clients":"#14212b","Other":"#9aa6af"};
+let slaRows=[];
 let user=null, myId=null, sb=null, teamNames={}, fuRows=[], leadRows=[], noteRows=[], quoteRows=[];
 const QB="quotes.html";
 const docsFor=id=>quoteRows.filter(d=>d.lead_id===id);
@@ -436,6 +441,9 @@ function payRow(l,lid){
   return `<tr class="payrow" data-id="${lid}"><td colspan="12"><div class="pays">${payGroup(l,"Deposit",PAYK.dep)}${payGroup(l,"Final invoice",PAYK.fin)}</div></td></tr>`;
 }
 const ADMIN="mariette@leakfind.co.za";const isAdmin=()=>myId===ADMIN;
+function slaFor(l){return slaRows.find(s=>(s.lead_ids||[]).includes(l._id))}
+function slaBadge(l){const s=slaFor(l);return s?`<a class="slabadge" href="sla.html#${encodeURIComponent(s.id)}" target="_blank" rel="noopener" title="SLA client: ${esc(s.client_name)} – open the agreement">SLA</a>`:""}
+async function loadSlas(){const {data}=await sb.from("slas").select("id,client_name,lead_ids,status,end_date");slaRows=data||[];safeRender()}
 const isRepeat=l=>l.source==="Repeat clients";
 function repStrip(reps){
   $("rep").hidden=!reps.length; if(!reps.length)return;
@@ -488,7 +496,7 @@ function render(){
       </div></div></td></tr>`;
     return `<tr data-id="${lid}" class="main${owed?" owed":""}${l.status==="Spam"?" spam":""}">
       <td class="date">${esc(l.date)}</td>
-      <td><div class="name">${esc(l.name)}${l.addedAt&&l.addedAt>fresh?'<span class="newbadge">just added</span>':""}</div>${l.need?`<div class="need" title="Click to expand">${esc(l.need)}</div>`:""}${sum}${l.status==="On hold"?`<div class="hold"><label for="h-${lid}">On hold – instruction<span class="hs" id="hs-${lid}"></span></label><textarea id="h-${lid}" data-holdnote="1" rows="2" placeholder="Why is it on hold, until when, and who decides? e.g. Client asked to wait until February – Lance to call 3 Feb">${esc(drafts["h-"+l._id]??l.hold_note)}</textarea></div>`:""}</td>
+      <td><div class="name">${esc(l.name)}${slaBadge(l)}${l.addedAt&&l.addedAt>fresh?'<span class="newbadge">just added</span>':""}</div>${l.need?`<div class="need" title="Click to expand">${esc(l.need)}</div>`:""}${sum}${l.status==="On hold"?`<div class="hold"><label for="h-${lid}">On hold – instruction<span class="hs" id="hs-${lid}"></span></label><textarea id="h-${lid}" data-holdnote="1" rows="2" placeholder="Why is it on hold, until when, and who decides? e.g. Client asked to wait until February – Lance to call 3 Feb">${esc(drafts["h-"+l._id]??l.hold_note)}</textarea></div>`:""}</td>
       <td class="contact"><div>${esc(l.phone)}</div><div class="em">${esc(l.email)}</div></td>
       <td>${esc(l.suburb)}</td>
       <td class="tag">${esc(l.kind)}${l.kind&&l.work?" · ":""}${esc(l.work)}</td>
@@ -733,12 +741,13 @@ async function startApp(session){
   if(!ok){$("login").hidden=false;$("app").hidden=true;$("loginMsg").textContent=myId+" isn't on the ClimaCore team list yet. Ask Mariette to add you.";$("loginMsg").className="msg err";return}
   $("login").hidden=true;$("app").hidden=false;
   $("whoami").textContent="Signed in as "+(teamNames[myId]||myId);
-  await Promise.all([loadLeads(),loadFollowUps(),loadNotes(),loadQuotes(),loadSpend(),loadBudget(),loadMeta()]);
+  await Promise.all([loadSlas(),loadLeads(),loadFollowUps(),loadNotes(),loadQuotes(),loadSpend(),loadBudget(),loadMeta()]);
   const t={};const deb=(k,fn)=>{clearTimeout(t[k]);t[k]=setTimeout(fn,300)};
   sb.channel("lead-log")
     .on("postgres_changes",{event:"*",schema:"public",table:"leads"},()=>deb("l",loadLeads))
     .on("postgres_changes",{event:"*",schema:"public",table:"follow_ups"},()=>deb("f",loadFollowUps))
     .on("postgres_changes",{event:"*",schema:"public",table:"lead_notes"},()=>deb("n",loadNotes))
+    .on("postgres_changes",{event:"*",schema:"public",table:"slas"},()=>deb("s",loadSlas))
     .on("postgres_changes",{event:"*",schema:"public",table:"quote_docs"},()=>deb("q",loadQuotes))
     .on("postgres_changes",{event:"*",schema:"public",table:"spend"},()=>deb("s",loadSpend))
     .on("postgres_changes",{event:"*",schema:"public",table:"budget"},()=>deb("b",loadBudget))
