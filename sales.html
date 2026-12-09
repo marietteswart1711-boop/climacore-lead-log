@@ -143,6 +143,7 @@ button.ok:hover{border-color:var(--good);background:var(--good-bg)}
     <div class="actions">
       <button class="primary" id="newLead" type="button">+ Log a lead or call</button>
       <button id="csvBtn" type="button">Export CSV</button>
+      <button id="ideaBtn" type="button">Suggest a feature</button>
     </div>
   </div>
 
@@ -754,6 +755,65 @@ $("signOut").addEventListener("click",async()=>{await sb.auth.signOut();location
   if(session){started=true;startApp(session)}else{$("login").hidden=false}
   sb.auth.onAuthStateChange((ev,s)=>{if(s&&!started){started=true;startApp(s)}});
 })();
+})();
+</script>
+<dialog id="ideaDlg" style="max-width:560px;width:calc(100% - 32px)">
+<form id="ideaForm" style="display:grid;gap:10px">
+<h3 style="margin:0">Suggest a feature</h3>
+<p style="margin:0;opacity:.75;font-size:13px">Tell us what would make this log more useful. Mariette and Cecil review every idea.</p>
+<label style="display:grid;gap:4px">What should it do?<input id="ideaTitle" maxlength="150" required placeholder="e.g. Show my overdue follow-ups at the top"></label>
+<label style="display:grid;gap:4px">More detail (optional)<textarea id="ideaDetails" rows="4" maxlength="4000" placeholder="Why it would help and how you would use it"></textarea></label>
+<div id="ideaMsg" role="status" style="font-size:13px;min-height:18px"></div>
+<div class="actions"><button type="button" id="ideaCancel">Close</button><button class="primary" type="submit" id="ideaSend">Send idea</button></div>
+<div id="ideaListWrap" hidden><h4 style="margin:12px 0 6px">Ideas sent so far</h4><div id="ideaList" style="display:grid;gap:8px;max-height:320px;overflow:auto"></div></div>
+</form>
+</dialog>
+<script>
+/* Suggest a feature: ideas go to sf_feature_requests; managers set the status */
+(function(){
+  const $=id=>document.getElementById(id);
+  const dlg=$('ideaDlg'), btn=$('ideaBtn'); if(!dlg||!btn) return;
+  const e=t=>String(t==null?'':t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const STATUSES=['New','Planned','Done','Not doing'];
+  let isMgr=false;
+  async function who(){
+    try{
+      const {data}=await sb.auth.getUser();
+      const em=((data&&data.user&&data.user.email)||'').toLowerCase(); if(!em) return;
+      const r=await sb.from('sf_members').select('email,role');
+      isMgr=!!(r.data||[]).find(m=>(m.email||'').toLowerCase()===em&&m.role==='manager');
+    }catch(_){}
+  }
+  async function loadIdeas(){
+    const list=$('ideaList'), wrap=$('ideaListWrap');
+    const r=await sb.from('sf_feature_requests').select('id,created_at,created_by,created_by_name,title,details,status').order('created_at',{ascending:false}).limit(100);
+    if(r.error){ list.textContent='Could not load the ideas list.'; wrap.hidden=false; return; }
+    const rows=r.data||[]; wrap.hidden=!rows.length;
+    list.innerHTML=rows.map(x=>'<div style="border:1px solid rgba(127,127,127,.35);border-radius:6px;padding:8px 10px">'
+      +'<div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><b>'+e(x.title)+'</b>'
+      +(isMgr?'<select class="ideaStatus" data-id="'+x.id+'">'+STATUSES.map(st=>'<option'+(st===x.status?' selected':'')+'>'+st+'</option>').join('')+'</select>'
+             :'<span style="font-size:12px;opacity:.8">'+e(x.status)+'</span>')
+      +'</div>'+(x.details?'<div style="font-size:13px;white-space:pre-wrap;margin-top:4px">'+e(x.details)+'</div>':'')
+      +'<div style="font-size:12px;opacity:.7;margin-top:4px">'+e(x.created_by_name||x.created_by)+' · '+new Date(x.created_at).toLocaleDateString('en-ZA')+'</div></div>').join('');
+    list.querySelectorAll('.ideaStatus').forEach(sel=>sel.addEventListener('change',async()=>{
+      const u=await sb.from('sf_feature_requests').update({status:sel.value}).eq('id',sel.dataset.id);
+      $('ideaMsg').textContent=u.error?'Could not save the status.':'Status saved.';
+    }));
+  }
+  btn.addEventListener('click',async()=>{ $('ideaMsg').textContent=''; dlg.showModal(); await who(); loadIdeas(); });
+  $('ideaCancel').addEventListener('click',()=>dlg.close());
+  $('ideaForm').addEventListener('submit',async ev=>{
+    ev.preventDefault();
+    const t=$('ideaTitle').value.trim(), d=$('ideaDetails').value.trim();
+    if(t.length<3){ $('ideaMsg').textContent='Please describe your idea in a few words.'; return; }
+    $('ideaSend').disabled=true; $('ideaMsg').textContent='Sending...';
+    const r=await sb.from('sf_feature_requests').insert({title:t,details:d||null});
+    $('ideaSend').disabled=false;
+    if(r.error){ $('ideaMsg').textContent='Sorry, it did not send. Please try again.'; return; }
+    $('ideaTitle').value=''; $('ideaDetails').value='';
+    $('ideaMsg').textContent='Thanks, your idea has been sent.';
+    loadIdeas();
+  });
 })();
 </script>
 </body>
